@@ -643,14 +643,14 @@
 
     const fragment = document.createDocumentFragment();
     const center = Math.floor(count / 2);
-    const isOrb = container.id === "garland-orb";
-    const minT = isOrb ? 0.025 : 0.035;
-    const maxT = isOrb ? 0.975 : 0.965;
+    const isMobile = container.id === "garland-mobile";
+    const minT = isMobile ? 0.04 : 0.035;
+    const maxT = isMobile ? 0.96 : 0.965;
     for (let i = 0; i < count; i += 1) {
       const jitter = count > 1 ? (Math.random() - 0.5) * 0.3 / count : 0;
       const t = Math.min(maxT, Math.max(minT, (i + 0.5) / count + jitter));
       const point = pathEl.getPointAtLength(t * total);
-      const isCenter = isOrb && i === center;
+      const isCenter = isMobile && i === center;
       const kind = isCenter ? "gold" : (i % 7 === 0 ? "ice" : (i % 3 === 0 ? "gold" : "warm"));
       const bulb = document.createElement("i");
       bulb.className = `bulb bulb--${kind}${isCenter || i % 5 === 0 ? " bulb--big" : ""}`;
@@ -706,7 +706,7 @@
   function createMagic() {
     createFireflies();
     buildGarland($("#garland-top"), 28);
-    buildGarland($("#garland-orb"), 15);
+    buildGarland($("#garland-mobile"), window.innerWidth < 600 ? 13 : 15);
   }
 
   /* ------------------------------------------------------------------------
