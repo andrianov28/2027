@@ -5,6 +5,9 @@
   const SOUND_KEY = "shar-2027-sound";
   const MAX_ATTEMPTS = 3;
   const REVEAL_DELAY = 1050;
+  const SITE_URL = "https://andrianov28.github.io/2027/";
+  const SHARE_TITLE = "Шар добрых предсказаний – Новый год 2027";
+  const SHARE_TEXT = "Загляните в шар и получите своё доброе предсказание на 2027 год:";
 
   const PREDICTIONS = [
     {
@@ -136,6 +139,7 @@
   const els = {
     button: $("#predict-btn"),
     buttonLabel: $("#predict-label"),
+    attemptsEl: $("#attempts"),
     attemptsText: $("#attempts-text"),
     attempts: Array.from(document.querySelectorAll(".attempt")),
     prediction: $("#prediction"),
@@ -183,6 +187,8 @@
   let busy = false;
   let soundOn = store.get(SOUND_KEY) !== "off";
   let snow = null;
+  let shareFeedback = "";
+  let shareFeedbackTimer = 0;
 
   function saveState() {
     store.set(STORAGE_KEY, JSON.stringify(state));
@@ -327,6 +333,8 @@
       this.running = false;
       this.flakes = [];
       this.dust = [];
+      this.burstFlakes = [];
+      this.energy = 0;
       if (!this.ctx) return;
 
       this.tick = this.tick.bind(this);
@@ -357,12 +365,12 @@
     }
 
     createParticles() {
-      for (let i = 0; i < 74; i += 1) {
+      for (let i = 0; i < 104; i += 1) {
         const depth = Math.random();
         this.flakes.push({
           x: Math.random(),
           y: Math.random(),
-          size: 0.7 + depth * 2.1,
+          size: 0.7 + depth * 2.2,
           speed: 0.013 + depth * 0.035,
           sway: 0.006 + Math.random() * 0.014,
           phase: Math.random() * Math.PI * 2,
@@ -373,7 +381,7 @@
           ox: 0, oy: 0, vx: 0, vy: 0
         });
       }
-      for (let i = 0; i < 20; i += 1) {
+      for (let i = 0; i < 26; i += 1) {
         const depth = Math.random();
         this.dust.push({
           x: Math.random(),
@@ -420,11 +428,51 @@
       cancelAnimationFrame(this.raf);
     }
 
-    burst() {
+    burst(strength = 1) {
       if (this.reduced) return;
-      for (const particle of [...this.flakes, ...this.dust]) {
-        particle.vx += (Math.random() - 0.5) * 1.9;
-        particle.vy -= 0.28 + Math.random() * 0.72;
+      this.energy = Math.min(1.3, this.energy + 0.85 * strength);
+      const kick = 0.8 + strength * 0.45;
+
+      // Основные снежинки получают вихрь: закручиваем вокруг центра и подбрасываем вверх
+      for (const p of this.flakes) {
+        const dx = p.x - 0.5;
+        const dy = p.y - 0.5;
+        const swirl = (0.85 + p.depth * 0.65) * kick;
+        p.vx += (-dy * 2.25 + (Math.random() - 0.5) * 1.5) * swirl;
+        p.vy += (-0.46 - Math.random() * 0.88 + dx * 0.85) * swirl;
+      }
+      for (const p of this.dust) {
+        p.vx += (Math.random() - 0.5) * 2.5 * kick;
+        p.vy -= (0.28 + Math.random() * 0.95) * kick;
+      }
+
+      // Дополнительный снег, который живёт только во время встряски
+      const count = Math.round(78 * strength + 20);
+      for (let i = 0; i < count; i += 1) {
+        const depth = Math.random();
+        const angle = Math.random() * Math.PI * 2;
+        const radius = Math.sqrt(Math.random()) * 0.42;
+        const x = 0.5 + Math.cos(angle) * radius;
+        const y = 0.5 + Math.sin(angle) * radius * 0.96;
+        const dx = x - 0.5;
+        const dy = y - 0.5;
+        const speed = 0.9 + Math.random() * 0.9;
+        const life = 1.4 + Math.random() * 1.15;
+        this.burstFlakes.push({
+          x,
+          y,
+          vx: (-dy * 2.6 - dx * 0.35) * speed + (Math.random() - 0.5) * 1.4,
+          vy: (-0.26 - Math.random() * 0.9 + dx * 1.15) * speed,
+          size: 1.0 + depth * 2.9,
+          alpha: 0.42 + depth * 0.5,
+          life,
+          maxLife: life,
+          twinkle: Math.random() * Math.PI * 2,
+          depth
+        });
+      }
+      if (this.burstFlakes.length > 260) {
+        this.burstFlakes.splice(0, this.burstFlakes.length - 260);
       }
     }
 
@@ -442,10 +490,10 @@
       }
       particle.ox += particle.vx * dt;
       particle.oy += particle.vy * dt;
-      const drag = Math.exp(-dt * 2.0);
+      const drag = Math.exp(-dt * 1.75);
       particle.vx *= drag;
       particle.vy *= drag;
-      const home = Math.exp(-dt * 0.5);
+      const home = Math.exp(-dt * 0.42);
       particle.ox *= home;
       particle.oy *= home;
     }
@@ -455,8 +503,28 @@
       const dt = Math.min((now - this.last) / 1000, 0.034);
       this.last = now;
       this.time += dt;
+      this.energy *= Math.exp(-dt * 1.6);
       for (const particle of this.flakes) this.step(particle, dt, true);
       for (const particle of this.dust) this.step(particle, dt, false);
+
+      for (let i = this.burstFlakes.length - 1; i >= 0; i -= 1) {
+        const p = this.burstFlakes[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          this.burstFlakes.splice(i, 1);
+          continue;
+        }
+        const dx = p.x - 0.5;
+        const dy = p.y - 0.5;
+        p.vx += (-dy * 2.1 - dx * 0.55 + 0.08) * dt * 2.4;
+        p.vy += ((dx * 2.35 - dy * 0.4) * 2.4 + 0.22) * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        const drag = Math.exp(-dt * 1.5);
+        p.vx *= drag;
+        p.vy *= drag;
+      }
+
       this.draw();
       this.raf = requestAnimationFrame(this.tick);
     }
@@ -473,7 +541,7 @@
       for (const p of this.flakes) {
         const x = (p.x + Math.sin(t * p.swaySpeed + p.phase) * p.sway + p.ox) * w;
         const y = (p.y + p.oy) * h;
-        if (y < -12 || y > h + 12) continue;
+        if (y < -14 || y > h + 14) continue;
         const radius = p.size * scale;
         const alpha = p.alpha * (0.82 + 0.18 * Math.sin(t * 1.3 + p.twinkle));
         if (p.depth > 0.62) {
@@ -485,6 +553,23 @@
         ctx.beginPath();
         ctx.arc(x, y, radius, 0, Math.PI * 2);
         ctx.fillStyle = `rgba(244, 251, 255, ${alpha.toFixed(3)})`;
+        ctx.fill();
+      }
+
+      for (const p of this.burstFlakes) {
+        const x = p.x * w;
+        const y = p.y * h;
+        if (y < -16 || y > h + 16) continue;
+        const fade = Math.pow(Math.max(0, p.life / p.maxLife), 0.62);
+        const alpha = Math.min(1, p.alpha * fade * (0.84 + 0.16 * Math.sin(t * 5 + p.twinkle)));
+        const radius = p.size * scale;
+        ctx.beginPath();
+        ctx.arc(x, y, radius * 2.4, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(214, 240, 252, ${(alpha * 0.16).toFixed(3)})`;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(250, 254, 255, ${alpha.toFixed(3)})`;
         ctx.fill();
       }
 
@@ -547,41 +632,193 @@
   }
 
   /* ------------------------------------------------------------------------
+     Волшебство на фоне: лампочки на гирлянде и тёплые огоньки
+     ------------------------------------------------------------------------ */
+
+  function buildGarland(container, count) {
+    if (!container) return;
+    const pathEl = container.querySelector(".garland__line");
+    const svg = container.querySelector("svg");
+    if (!pathEl || !svg || !svg.viewBox || typeof pathEl.getTotalLength !== "function") return;
+    const box = svg.viewBox.baseVal;
+    const total = pathEl.getTotalLength();
+    if (!total || !box.width || !box.height) return;
+
+    const fragment = document.createDocumentFragment();
+    const center = Math.floor(count / 2);
+    const isOrb = container.id === "garland-orb";
+    const minT = isOrb ? 0.025 : 0.035;
+    const maxT = isOrb ? 0.975 : 0.965;
+    for (let i = 0; i < count; i += 1) {
+      const jitter = count > 1 ? (Math.random() - 0.5) * 0.3 / count : 0;
+      const t = Math.min(maxT, Math.max(minT, (i + 0.5) / count + jitter));
+      const point = pathEl.getPointAtLength(t * total);
+      const isCenter = isOrb && i === center;
+      const kind = isCenter ? "gold" : (i % 7 === 0 ? "ice" : (i % 3 === 0 ? "gold" : "warm"));
+      const bulb = document.createElement("i");
+      bulb.className = `bulb bulb--${kind}${isCenter || i % 5 === 0 ? " bulb--big" : ""}`;
+      bulb.style.setProperty("--x", `${(point.x / box.width * 100).toFixed(2)}%`);
+      bulb.style.setProperty("--y", `${(point.y / box.height * 100).toFixed(2)}%`);
+      bulb.style.setProperty("--dur", `${(2.4 + Math.random() * 2.6).toFixed(2)}s`);
+      bulb.style.setProperty("--delay", `${(-Math.random() * 4).toFixed(2)}s`);
+      bulb.style.setProperty("--o", (0.72 + Math.random() * 0.28).toFixed(2));
+      fragment.appendChild(bulb);
+    }
+    container.appendChild(fragment);
+  }
+
+  function createFireflies() {
+    const box = $("#fireflies");
+    if (!box) return;
+    const narrow = window.innerWidth < 720;
+    const count = narrow ? 14 : 24;
+    const palette = [
+      { c: "#F3C56B", g: "rgba(243, 197, 107, .72)" },
+      { c: "#FFE3A6", g: "rgba(255, 227, 166, .68)" },
+      { c: "#BFE5F4", g: "rgba(191, 229, 244, .62)" }
+    ];
+    const fragment = document.createDocumentFragment();
+    for (let i = 0; i < count; i += 1) {
+      const big = i % 4 === 0;
+      const size = big ? 8 + Math.random() * 6 : 2.8 + Math.random() * 3.2;
+      const x = 4 + Math.random() * 88;
+      const y = 12 + Math.random() * 70;
+      const dx = (Math.random() - 0.5) * 56;
+      const tone = palette[i % palette.length];
+      const fly = document.createElement("i");
+      fly.className = "firefly";
+      fly.style.setProperty("--x", `${x.toFixed(2)}%`);
+      fly.style.setProperty("--y", `${y.toFixed(2)}%`);
+      fly.style.setProperty("--s", `${size.toFixed(1)}px`);
+      fly.style.setProperty("--ml", `${(-size / 2).toFixed(1)}px`);
+      fly.style.setProperty("--g1", `${(size * 2.8).toFixed(1)}px`);
+      fly.style.setProperty("--g2", `${(size * 0.55).toFixed(1)}px`);
+      fly.style.setProperty("--c", big ? tone.c : "#FFF6E2");
+      fly.style.setProperty("--g", tone.g);
+      fly.style.setProperty("--o", (big ? 0.22 + Math.random() * 0.16 : 0.55 + Math.random() * 0.35).toFixed(2));
+      fly.style.setProperty("--blur", big ? `${(1.2 + Math.random() * 1.6).toFixed(1)}px` : "0px");
+      fly.style.setProperty("--dx", `${dx.toFixed(0)}px`);
+      fly.style.setProperty("--dx-mid", `${(dx * 0.55).toFixed(0)}px`);
+      fly.style.setProperty("--dur", `${(9 + Math.random() * 9).toFixed(1)}s`);
+      fly.style.setProperty("--delay", `${(-Math.random() * 18).toFixed(1)}s`);
+      fragment.appendChild(fly);
+    }
+    box.appendChild(fragment);
+  }
+
+  function createMagic() {
+    createFireflies();
+    buildGarland($("#garland-top"), 28);
+    buildGarland($("#garland-orb"), 15);
+  }
+
+  /* ------------------------------------------------------------------------
      Интерфейс
      ------------------------------------------------------------------------ */
 
   function renderAttempts() {
     const left = attemptsLeft();
+    const done = left === 0;
     els.attempts.forEach((star, index) => {
-      star.classList.toggle("is-used", index >= left);
+      star.classList.toggle("is-used", !done && index >= left);
     });
+    if (els.attemptsEl) els.attemptsEl.classList.toggle("is-complete", done);
     if (!els.attemptsText) return;
-    if (left === 3) els.attemptsText.textContent = "Можно спросить 3 раза";
+    if (done) {
+      els.attemptsText.innerHTML = '<span class="attempts__lead">Ваши предсказания обязательно сбудутся.</span> <span class="attempts__soft">Отправьте ссылку близким – пусть они тоже заглянут в шар.</span>';
+    } else if (left === 3) els.attemptsText.textContent = "Можно спросить 3 раза";
     else if (left === 2) els.attemptsText.textContent = "Осталось ещё 2 попытки";
-    else if (left === 1) els.attemptsText.textContent = "Осталась последняя попытка";
-    else els.attemptsText.textContent = "Все три предсказания ваши";
+    else els.attemptsText.textContent = "Осталась последняя попытка";
   }
 
   function renderButton() {
     const left = attemptsLeft();
-    const ready = !busy && left > 0;
+    const done = left === 0;
+    const ready = !busy && !done;
     if (els.button) {
-      els.button.disabled = !ready;
+      els.button.disabled = busy;
       els.button.classList.toggle("is-busy", busy);
+      els.button.classList.toggle("is-share", done && !busy);
       els.button.setAttribute("aria-busy", String(busy));
+      els.button.title = done && !busy && !shareFeedback ? "Скопировать ссылку на сайт" : "";
     }
     if (els.buttonLabel) {
       if (busy) els.buttonLabel.textContent = "Шар думает…";
-      else if (left === 0) els.buttonLabel.textContent = "Все предсказания получены";
+      else if (done) els.buttonLabel.textContent = shareFeedback || "Отправить ссылку близким";
       else if (left === 2) els.buttonLabel.textContent = "Ещё одно предсказание";
       else if (left === 1) els.buttonLabel.textContent = "Последнее предсказание";
       else els.buttonLabel.textContent = "Получить предсказание";
     }
     if (els.orbStage) {
       els.orbStage.classList.toggle("is-ready", ready);
-      els.orbStage.classList.toggle("is-locked", left === 0);
+      els.orbStage.classList.toggle("is-locked", done);
     }
     if (els.orbShake) els.orbShake.title = ready ? "Потрясти шар" : "";
+  }
+
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (error) { /* пробуем запасной способ */ }
+    try {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.top = "-1000px";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      area.setSelectionRange(0, area.value.length);
+      const copied = document.execCommand("copy");
+      area.remove();
+      return copied;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  async function shareLink() {
+    if (busy || attemptsLeft() > 0) return;
+    const payload = { title: SHARE_TITLE, text: SHARE_TEXT, url: SITE_URL };
+    // Нативный диалог «Поделиться» – на телефонах и планшетах; на компьютере просто копируем ссылку
+    const canNativeShare = typeof navigator.share === "function"
+      && window.matchMedia("(pointer: coarse)").matches
+      && (typeof navigator.canShare !== "function" || navigator.canShare(payload));
+    if (canNativeShare) {
+      try {
+        await navigator.share(payload);
+        return;
+      } catch (error) {
+        if (error && error.name === "AbortError") return;
+      }
+    }
+    const copied = await copyText(SITE_URL);
+    shareFeedback = copied ? "Ссылка скопирована" : "Ссылка в QR ниже";
+    renderButton();
+    window.clearTimeout(shareFeedbackTimer);
+    shareFeedbackTimer = window.setTimeout(() => {
+      shareFeedback = "";
+      renderButton();
+    }, 2800);
+    if (!copied) {
+      const block = $("#share");
+      if (block && typeof block.scrollIntoView === "function") {
+        block.scrollIntoView({ behavior: prefersReduced.matches ? "auto" : "smooth", block: "center" });
+      }
+    }
+  }
+
+  function handlePrimaryClick() {
+    if (busy) return;
+    if (attemptsLeft() <= 0) {
+      shareLink();
+      return;
+    }
+    requestPrediction();
   }
 
   function showPrediction(index) {
@@ -608,7 +845,10 @@
       window.setTimeout(() => els.orbShake.classList.remove("is-shaking"), 1120);
     }
 
-    if (snow) snow.burst();
+    if (snow && !prefersReduced.matches) {
+      snow.burst(1);
+      window.setTimeout(() => snow.burst(0.55), 240);
+    }
     Sound.shake();
 
     const delay = prefersReduced.matches ? 450 : REVEAL_DELAY;
@@ -685,6 +925,7 @@
      ------------------------------------------------------------------------ */
 
   createSky();
+  createMagic();
   renderSound();
   initTilt();
 
@@ -700,7 +941,7 @@
   renderAttempts();
   renderButton();
 
-  if (els.button) els.button.addEventListener("click", requestPrediction);
+  if (els.button) els.button.addEventListener("click", handlePrimaryClick);
   if (els.orb) {
     els.orb.addEventListener("click", () => {
       if (!busy && attemptsLeft() > 0) requestPrediction();

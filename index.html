@@ -34,6 +34,16 @@
   <div class="grain" aria-hidden="true"></div>
 
   <div class="page" id="top">
+    <div class="magic" aria-hidden="true">
+      <div class="garland garland--top" id="garland-top">
+        <svg class="garland__wire" viewBox="0 0 1440 260" preserveAspectRatio="none" focusable="false">
+          <path class="garland__shadow" d="M 24 26 C 170 168 360 190 560 86 C 720 4 850 8 980 92 C 1120 182 1280 168 1416 28" fill="none" stroke="#020C12" stroke-opacity=".55" stroke-width="6"/>
+          <path class="garland__line" d="M 24 26 C 170 168 360 190 560 86 C 720 4 850 8 980 92 C 1120 182 1280 168 1416 28" fill="none" stroke="#D8B170" stroke-opacity=".48" stroke-width="1.8"/>
+        </svg>
+      </div>
+      <div class="fireflies" id="fireflies"></div>
+    </div>
+
     <header class="site-header">
       <div class="wrap site-header__inner">
         <a class="brand" href="#top" aria-label="Шар добрых предсказаний – наверх">
@@ -71,6 +81,13 @@
                 <div class="orb__orbit" aria-hidden="true"></div>
 
                 <div class="orb-shake" id="orb-shake" title="Потрясти шар">
+                  <div class="orb-garland" id="garland-orb" aria-hidden="true">
+                    <svg class="garland__wire" viewBox="0 0 600 340" preserveAspectRatio="xMidYMid meet" focusable="false">
+                      <path class="garland__shadow" d="M 16 234 C 54 90 164 18 300 18 C 436 18 546 90 584 234" fill="none" stroke="#020C12" stroke-opacity=".5" stroke-width="5"/>
+                      <path class="garland__line" d="M 16 234 C 54 90 164 18 300 18 C 436 18 546 90 584 234" fill="none" stroke="#D8B170" stroke-opacity=".64" stroke-width="1.8"/>
+                    </svg>
+                  </div>
+
                   <div class="orb__halo" aria-hidden="true"></div>
 
                   <div class="orb" id="orb" aria-hidden="true">
@@ -255,6 +272,7 @@
                       <path d="M106 158 C124 132 148 112 178 96" fill="none" stroke="#FFFFFF" stroke-opacity=".3" stroke-width="4" stroke-linecap="round"/>
                       <path d="M506 390 C486 458 436 508 374 532" fill="none" stroke="#BFE8F6" stroke-opacity=".2" stroke-width="9" stroke-linecap="round"/>
                     </svg>
+                    <div class="orb__puff" aria-hidden="true"></div>
                   </div>
 
                   <div class="orb__base" aria-hidden="true"><span class="orb__plaque">2027</span></div>
@@ -272,6 +290,10 @@
           <button class="cta" id="predict-btn" type="button" aria-describedby="attempts-text">
             <span class="cta__label" id="predict-label">Получить предсказание</span>
             <svg class="cta__star" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 0c.7 7.2 4.1 10.6 12 12-7.9 1.4-11.3 4.8-12 12-.7-7.2-4.1-10.6-12-12C7.9 10.6 11.3 7.2 12 0Z"/></svg>
+            <svg class="cta__share" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M21.4 3.1 2.9 10.3c-.8.3-.8 1.3 0 1.6l6.4 2.4 2.4 6.4c.3.8 1.3.8 1.6 0l7.2-18.5c.3-.7-.4-1.4-1.1-1.1Z" fill="currentColor"/>
+              <path d="m9.4 14.3 5.1-5.1" fill="none" stroke="#071A22" stroke-width="1.7" stroke-linecap="round" opacity=".6"/>
+            </svg>
           </button>
 
           <p class="attempts" id="attempts">
