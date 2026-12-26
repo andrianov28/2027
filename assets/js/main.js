@@ -438,33 +438,29 @@
         const dx = p.x - 0.5;
         const dy = p.y - 0.5;
         const swirl = (0.85 + p.depth * 0.65) * kick;
-        p.vx += (-dy * 2.25 + (Math.random() - 0.5) * 1.5) * swirl;
-        p.vy += (-0.46 - Math.random() * 0.88 + dx * 0.85) * swirl;
+        p.vx += (-dy * 2.4 + (Math.random() - 0.5) * 1.3) * swirl;
+        p.vy += (dx * 2.2 - 0.35 - Math.random() * 0.55) * swirl;
       }
       for (const p of this.dust) {
         p.vx += (Math.random() - 0.5) * 2.5 * kick;
-        p.vy -= (0.28 + Math.random() * 0.95) * kick;
+        p.vy -= (0.28 + Math.random() * 0.85) * kick;
       }
 
-      // Дополнительный снег, который живёт только во время встряски
-      const count = Math.round(78 * strength + 20);
+      // Дополнительный снег, который живёт только во время встряски и кружится в шаре
+      const count = Math.round(82 * strength + 20);
       for (let i = 0; i < count; i += 1) {
         const depth = Math.random();
-        const angle = Math.random() * Math.PI * 2;
-        const radius = Math.sqrt(Math.random()) * 0.42;
-        const x = 0.5 + Math.cos(angle) * radius;
-        const y = 0.5 + Math.sin(angle) * radius * 0.96;
-        const dx = x - 0.5;
-        const dy = y - 0.5;
-        const speed = 0.9 + Math.random() * 0.9;
-        const life = 1.4 + Math.random() * 1.15;
+        const radius = 0.05 + Math.sqrt(Math.random()) * 0.38;
+        const life = 1.5 + Math.random() * 1.1;
+        const direction = Math.random() < 0.88 ? 1 : -1;
+        const angular = (1.9 + strength * 1.05 + Math.random() * 1.8) * (0.8 + Math.min(2.2, 0.22 / Math.max(radius, 0.12)));
         this.burstFlakes.push({
-          x,
-          y,
-          vx: (-dy * 2.6 - dx * 0.35) * speed + (Math.random() - 0.5) * 1.4,
-          vy: (-0.26 - Math.random() * 0.9 + dx * 1.15) * speed,
+          radius,
+          angle: Math.random() * Math.PI * 2,
+          angular: direction * angular,
+          radial: (0.14 + Math.random() * 0.46) * strength,
           size: 1.0 + depth * 2.9,
-          alpha: 0.42 + depth * 0.5,
+          alpha: 0.45 + depth * 0.5,
           life,
           maxLife: life,
           twinkle: Math.random() * Math.PI * 2,
@@ -493,7 +489,7 @@
       const drag = Math.exp(-dt * 1.75);
       particle.vx *= drag;
       particle.vy *= drag;
-      const home = Math.exp(-dt * 0.42);
+      const home = Math.exp(-dt * (0.42 + this.energy * 1.05));
       particle.ox *= home;
       particle.oy *= home;
     }
@@ -514,15 +510,17 @@
           this.burstFlakes.splice(i, 1);
           continue;
         }
-        const dx = p.x - 0.5;
-        const dy = p.y - 0.5;
-        p.vx += (-dy * 2.1 - dx * 0.55 + 0.08) * dt * 2.4;
-        p.vy += ((dx * 2.35 - dy * 0.4) * 2.4 + 0.22) * dt;
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        const drag = Math.exp(-dt * 1.5);
-        p.vx *= drag;
-        p.vy *= drag;
+        p.angle += p.angular * dt;
+        p.radial += -(p.radius - 0.265) * 0.9 * dt;
+        p.radius += p.radial * dt;
+        if (p.radius > 0.455) {
+          p.radius = 0.455;
+          p.radial = -Math.abs(p.radial) * 0.35;
+        } else if (p.radius < 0.045) {
+          p.radius = 0.045;
+          p.radial = Math.abs(p.radial) * 0.3;
+        }
+        p.angular *= Math.exp(-dt * 0.32);
       }
 
       this.draw();
@@ -557,9 +555,8 @@
       }
 
       for (const p of this.burstFlakes) {
-        const x = p.x * w;
-        const y = p.y * h;
-        if (y < -16 || y > h + 16) continue;
+        const x = (0.5 + Math.cos(p.angle) * p.radius) * w;
+        const y = (0.5 + Math.sin(p.angle) * p.radius * 0.97) * h;
         const fade = Math.pow(Math.max(0, p.life / p.maxLife), 0.62);
         const alpha = Math.min(1, p.alpha * fade * (0.84 + 0.16 * Math.sin(t * 5 + p.twinkle)));
         const radius = p.size * scale;
